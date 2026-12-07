@@ -1,0 +1,16 @@
+# Static landing page (Nginx). Reached by the Caddy proxy over the shared "web" network.
+services:
+  static:
+    build: .
+    container_name: static-site
+    restart: unless-stopped
+    ports:
+      # Convenience for local testing; on the VM the public reaches it via Caddy.
+      - "8081:80"
+    networks:
+      - web
+
+networks:
+  web:
+    # Created once on the VM:  docker network create web
+    external: true

@@ -1,0 +1,23 @@
+name: Deploy static site
+
+# Runs whenever you push to develop.
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: self-hosted      # the runner installed ON your Azure VM
+    steps:
+      - name: Deploy on the VM
+        run: |
+          set -e
+          cd ~/deploy/static
+          echo ">> Pulling latest develop"
+          git fetch origin develop
+          git reset --hard origin/develop
+          echo ">> Building image and (re)starting container"
+          docker compose up -d --build
+          docker image prune -f
+          docker compose ps

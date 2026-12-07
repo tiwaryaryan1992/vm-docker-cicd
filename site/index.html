@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shortly — Short links, done right</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="brand">🔗 Shortly</div>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a class="btn-sm" href="http://app.20.204.3.53.nip.io" target="_blank">Launch app</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="glow"></div>
+    <h1>Long links,<br /><span>beautifully short.</span></h1>
+    <p>Turn massive URLs into clean, shareable links in milliseconds. Fast redirects, click tracking, and zero clutter.</p>
+    <div class="cta">
+      <a class="btn" href="http://app.20.204.3.53.nip.io" target="_blank">Try it free →</a>
+      <a class="btn ghost" href="#how">See how it works</a>
+    </div>
+    <div class="mock">
+      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+      <code>https://example.com/a/really/long/path?id=92f…  →  <b>sho.rt/x7Gk2a</b></code>
+    </div>
+  </section>
+
+  <section id="features" class="features">
+    <div class="card">
+      <div class="ic">⚡</div>
+      <h3>Lightning fast</h3>
+      <p>Hot links are served straight from an in-memory Redis cache — no database round-trip.</p>
+    </div>
+    <div class="card">
+      <div class="ic">📊</div>
+      <h3>Click tracking</h3>
+      <p>Every visit is counted in real time so you can see which links actually get used.</p>
+    </div>
+    <div class="card">
+      <div class="ic">🛡️</div>
+      <h3>Reliable storage</h3>
+      <p>Links are safely persisted in PostgreSQL, so they never disappear.</p>
+    </div>
+  </section>
+
+  <section id="how" class="how">
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="step"><span>1</span>Paste your long URL</div>
+      <div class="step"><span>2</span>Get a short code instantly</div>
+      <div class="step"><span>3</span>Share it anywhere</div>
+    </div>
+    <a class="btn" href="http://app.20.204.3.53.nip.io" target="_blank">Open the app</a>
+  </section>
+
+  <footer>
+    <p>Built with Docker · deployed on Azure · <b>static site on the develop branch</b></p>
+  </footer>
+</body>
+</html>
