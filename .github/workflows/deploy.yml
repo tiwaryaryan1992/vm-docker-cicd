@@ -1,0 +1,26 @@
+name: Deploy full-stack app
+
+# Runs whenever you push to main.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:        # lets you trigger it by hand from the Actions tab
+
+jobs:
+  deploy:
+    # This runs on the self-hosted runner installed ON your Azure VM.
+    runs-on: self-hosted
+    steps:
+      - name: Deploy on the VM
+        run: |
+          set -e
+          cd ~/deploy/urlshortener
+          echo ">> Pulling latest main"
+          git fetch origin main
+          git reset --hard origin/main
+          echo ">> Building image and (re)starting containers"
+          docker compose up -d --build
+          echo ">> Pruning old images"
+          docker image prune -f
+          echo ">> Done. Current containers:"
+          docker compose ps

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shortly — URL Shortener</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --accent: #6366f1; --accent-2: #22d3ee;
+    --text: #e2e8f0; --muted: #94a3b8; --ok: #34d399; --err: #fca5a5;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: radial-gradient(1200px 600px at 20% -10%, #1e293b, var(--bg));
+    color: var(--text); min-height: 100vh; display: flex;
+    align-items: center; justify-content: center; padding: 24px;
+  }
+  .card {
+    width: 100%; max-width: 560px; background: var(--card);
+    border: 1px solid #334155; border-radius: 18px; padding: 40px;
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,.6);
+  }
+  .logo {
+    font-size: 30px; font-weight: 800; letter-spacing: -.5px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  p.sub { color: var(--muted); margin: 6px 0 28px; font-size: 15px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .who { color: var(--muted); font-size: 13px; }
+  input {
+    width: 100%; padding: 14px 16px; border-radius: 10px; border: 1px solid #475569;
+    background: #0f172a; color: var(--text); font-size: 15px; margin-bottom: 12px;
+  }
+  input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .row { display: flex; gap: 10px; }
+  .row input { margin-bottom: 0; }
+  button {
+    padding: 14px 20px; border: none; border-radius: 10px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    color: #fff; font-weight: 700; font-size: 15px; cursor: pointer;
+    transition: transform .08s ease;
+  }
+  button:active { transform: scale(.97); }
+  button.full { width: 100%; }
+  .link-btn { background: none; color: var(--accent-2); padding: 0; font-size: 14px; font-weight: 600; }
+  .ghost { background: #0f172a; border: 1px solid #475569; color: var(--muted); font-size: 13px; padding: 8px 12px; }
+  .msg { font-size: 14px; margin: 6px 0 14px; min-height: 18px; }
+  .msg.err { color: var(--err); } .msg.ok { color: var(--ok); }
+  .result {
+    margin-top: 20px; padding: 16px; border-radius: 12px; background: #0f172a;
+    border: 1px dashed #475569; display: none;
+  }
+  .result.show { display: block; }
+  .result a { color: var(--accent-2); font-size: 17px; font-weight: 700; text-decoration: none; word-break: break-all; }
+  .copy { margin-left: 10px; font-size: 12px; padding: 6px 10px; }
+  .links { margin-top: 24px; }
+  .links h3 { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; }
+  .links table { width: 100%; border-collapse: collapse; }
+  .links td { padding: 8px 6px; border-bottom: 1px solid #334155; font-size: 14px; vertical-align: top; }
+  .links a { color: var(--accent-2); text-decoration: none; }
+  .links .long { color: var(--muted); word-break: break-all; }
+  .links .clicks { text-align: right; color: var(--ok); white-space: nowrap; }
+  .hidden { display: none; }
+  footer { margin-top: 28px; color: var(--muted); font-size: 12px; text-align: center; }
+  footer b { color: var(--ok); }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="topbar">
+      <div class="logo">🔗 Shortly</div>
+      <div id="whoBox" class="hidden"><span class="who" id="who"></span>
+        <button class="ghost" id="logout">Log out</button></div>
+    </div>
+
+    <!-- AUTH VIEW -->
+    <div id="authView">
+      <p class="sub" id="authSub">Create an account to start shortening links.</p>
+      <input type="email" id="email" placeholder="you@example.com" autocomplete="username" />
+      <input type="password" id="password" placeholder="Password (min 6 chars)" autocomplete="current-password" />
+      <div class="msg" id="authMsg"></div>
+      <button class="full" id="authBtn">Sign up</button>
+      <p class="sub" style="margin-top:18px;">
+        <span id="toggleText">Already have an account?</span>
+        <button class="link-btn" id="toggle">Log in</button>
+      </p>
+    </div>
+
+    <!-- APP VIEW -->
+    <div id="appView" class="hidden">
+      <p class="sub">Paste a long URL to get a short link. Stored in PostgreSQL, cached in Redis.</p>
+      <div class="row">
+        <input type="text" id="url" placeholder="https://example.com/very/long/link" autocomplete="off" />
+        <button id="shortenBtn">Shorten</button>
+      </div>
+      <div class="msg err" id="appMsg"></div>
+      <div class="result" id="result">
+        <a id="short" href="#" target="_blank"></a>
+        <button class="copy" id="copy">Copy</button>
+      </div>
+      <div class="links">
+        <h3>Your links</h3>
+        <table><tbody id="linksBody"></tbody></table>
+        <p class="who" id="noLinks">No links yet — create one above.</p>
+      </div>
+    </div>
+
+    <footer>Running in Docker · app + <b>postgres</b> + <b>redis</b> · sessions in Redis</footer>
+  </div>
+
+<script>
+let mode = "signup"; // or "login"
+
+const authView = document.getElementById("authView");
+const appView  = document.getElementById("appView");
+const whoBox   = document.getElementById("whoBox");
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { "Content-Type": "application/json" },
+    ...opts,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || ("Error " + res.status));
+  return data;
+}
+
+function showApp(email) {
+  authView.classList.add("hidden");
+  appView.classList.remove("hidden");
+  whoBox.classList.remove("hidden");
+  document.getElementById("who").textContent = email + "  ";
+  loadLinks();
+}
+function showAuth() {
+  appView.classList.add("hidden");
+  whoBox.classList.add("hidden");
+  authView.classList.remove("hidden");
+}
+
+// ---- toggle signup / login ----
+document.getElementById("toggle").addEventListener("click", () => {
+  mode = mode === "signup" ? "login" : "signup";
+  document.getElementById("authBtn").textContent = mode === "signup" ? "Sign up" : "Log in";
+  document.getElementById("authSub").textContent =
+    mode === "signup" ? "Create an account to start shortening links." : "Welcome back — log in to your links.";
+  document.getElementById("toggleText").textContent =
+    mode === "signup" ? "Already have an account?" : "New here?";
+  document.getElementById("toggle").textContent = mode === "signup" ? "Log in" : "Sign up";
+  document.getElementById("authMsg").textContent = "";
+});
+
+// ---- signup / login submit ----
+document.getElementById("authBtn").addEventListener("click", async () => {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const msg = document.getElementById("authMsg");
+  msg.textContent = ""; msg.className = "msg";
+  try {
+    const data = await api("/api/" + mode, { method: "POST", body: JSON.stringify({ email, password }) });
+    showApp(data.email);
+  } catch (e) {
+    msg.textContent = e.message; msg.classList.add("err");
+  }
+});
+
+// ---- logout ----
+document.getElementById("logout").addEventListener("click", async () => {
+  await api("/api/logout", { method: "POST" });
+  showAuth();
+});
+
+// ---- shorten ----
+document.getElementById("shortenBtn").addEventListener("click", async () => {
+  const url = document.getElementById("url").value.trim();
+  const msg = document.getElementById("appMsg");
+  const result = document.getElementById("result");
+  msg.textContent = ""; result.classList.remove("show");
+  if (!url) return;
+  try {
+    const data = await api("/api/shorten", { method: "POST", body: JSON.stringify({ url }) });
+    const shortEl = document.getElementById("short");
+    shortEl.textContent = data.short_url;
+    shortEl.href = data.short_url;
+    result.classList.add("show");
+    document.getElementById("url").value = "";
+    loadLinks();
+  } catch (e) {
+    msg.textContent = e.message;
+  }
+});
+
+document.getElementById("copy").addEventListener("click", () => {
+  const t = document.getElementById("short").textContent;
+  navigator.clipboard.writeText(t);
+  const b = document.getElementById("copy");
+  b.textContent = "Copied!"; setTimeout(() => (b.textContent = "Copy"), 1200);
+});
+
+// ---- list my links ----
+async function loadLinks() {
+  try {
+    const links = await api("/api/my-links");
+    const body = document.getElementById("linksBody");
+    const none = document.getElementById("noLinks");
+    body.innerHTML = "";
+    if (!links.length) { none.classList.remove("hidden"); return; }
+    none.classList.add("hidden");
+    for (const l of links) {
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        `<td><a href="${l.short_url}" target="_blank">${l.short_url.replace(/^https?:\/\//,'')}</a>` +
+        `<div class="long">${l.long_url}</div></td>` +
+        `<td class="clicks">${l.clicks} clicks</td>`;
+      body.appendChild(tr);
+    }
+  } catch (e) { /* not logged in */ }
+}
+
+// ---- on load: are we already logged in? ----
+(async () => {
+  try {
+    const data = await api("/api/me");
+    showApp(data.email);
+  } catch {
+    showAuth();
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+# Full-stack URL shortener: app + postgres + redis
+# - app     : public-facing (reached by the Caddy proxy over the shared "web" network)
+# - db      : PostgreSQL, PRIVATE (only on the internal network, no host ports)
+# - redis   : Redis cache,  PRIVATE (only on the internal network, no host ports)
+
+services:
+  app:
+    build: ./backend
+    container_name: urlshortener-app
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # Published for convenience/local testing. On the VM this host port is NOT
+      # open in the Azure NSG, so the public only ever reaches it through Caddy.
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - web
+      - internal
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  db:
+    image: postgres:16-alpine
+    container_name: urlshortener-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - internal        # PRIVATE: no "ports:" means not reachable from the internet
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: urlshortener-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    networks:
+      - internal        # PRIVATE
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  redisdata:
+
+networks:
+  internal:
+    driver: bridge
+  web:
+    # Shared with the Caddy proxy. Created once on the VM with:
+    #   docker network create web
+    external: true
